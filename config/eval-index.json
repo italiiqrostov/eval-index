@@ -1,0 +1,7 @@
+{
+  "reports_dir": "reports",
+  "output": "index.html",
+  "title": "Evaluation Reports",
+  "sort": "name",
+  "include_glob": "*.json"
+}
