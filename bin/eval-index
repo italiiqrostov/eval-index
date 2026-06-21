@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# eval-index: build a static index page for local evaluation reports.
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ROOT_DIR=$(cd -- "$SCRIPT_DIR/.." && pwd)
+
+# shellcheck source=../lib/index.sh
+. "$ROOT_DIR/lib/index.sh"
+
+usage() {
+  cat <<'EOF'
+eval-index - build an index page for local evaluation reports
+
+Usage:
+  bin/eval-index [options]
+
+Options:
+  -c, --config PATH     config file (default: config/eval-index.json)
+  -r, --reports-dir DIR override the reports directory
+  -o, --output PATH     override the output file
+      --dry-run         print the page to stdout instead of writing
+  -h, --help            show this help
+
+Exit codes:
+  0  page written or printed
+  1  usage or configuration error
+  2  reports directory missing
+EOF
+}
+
+config_path="$ROOT_DIR/config/eval-index.json"
+reports_override=""
+output_override=""
+dry_run=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -c|--config)
+      [ "$#" -ge 2 ] || die "missing value for $1"
+      config_path="$2"
+      shift 2
+      ;;
+    -r|--reports-dir)
+      [ "$#" -ge 2 ] || die "missing value for $1"
+      reports_override="$2"
+      shift 2
+      ;;
+    -o|--output)
+      [ "$#" -ge 2 ] || die "missing value for $1"
+      output_override="$2"
+      shift 2
+      ;;
+    --dry-run)
+      dry_run=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      die "unknown option: $1"
+      ;;
+  esac
+done
+
+[ -f "$config_path" ] || die "config not found: $config_path"
+
+load_config "$config_path"
+
+reports_dir="${reports_override:-$CFG_REPORTS_DIR}"
+output_path="${output_override:-$CFG_OUTPUT}"
+
+case "$reports_dir" in
+  /*) : ;;
+  *) reports_dir="$ROOT_DIR/$reports_dir" ;;
+esac
+
+case "$output_path" in
+  /*) : ;;
+  *) output_path="$ROOT_DIR/$output_path" ;;
+esac
+
+if [ ! -d "$reports_dir" ]; then
+  printf 'reports directory missing: %s\n' "$reports_dir" >&2
+  exit 2
+fi
+
+page=$(render_page "$CFG_TITLE" "$reports_dir" "$CFG_GLOB" "$CFG_SORT")
+
+if [ "$dry_run" -eq 1 ]; then
+  printf '%s\n' "$page"
+  exit 0
+fi
+
+mkdir -p -- "$(dirname -- "$output_path")"
+printf '%s\n' "$page" > "$output_path"
+printf 'wrote %s (%s reports)\n' "$output_path" "$(count_reports "$reports_dir" "$CFG_GLOB")"
