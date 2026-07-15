@@ -1,0 +1,4 @@
+index.html
+*.tmp
+reports/
+.DS_Store
